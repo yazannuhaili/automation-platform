@@ -1,0 +1,13 @@
+{
+  "name": "automation-platform",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "cd frontend && npm ci && npm run build",
+    "start": "node backend/server.js",
+    "install:all": "npm ci --prefix backend && npm ci --prefix frontend"
+  }
+}
