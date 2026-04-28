@@ -22,6 +22,19 @@ export const CANVAS_W = 3000;
 export const CANVAS_H = 2000;
 
 export const NODE_DEFINITIONS: NodeTypeDefinition[] = [
+  // ─── Trigger ──────────────────────────────────────
+  {
+    type: 'trigger',
+    label: 'Trigger',
+    description: 'Defines how and when this workflow starts',
+    color: '#3b6fd4',
+    bgColor: '#eef3fd',
+    icon: 'Zap',
+    category: 'Trigger',
+    inputs: [],
+    outputs: [{ id: 'output', label: 'Output', type: 'any' }],
+  },
+
   // ─── Output ───────────────────────────────────────
   {
     type: 'log',

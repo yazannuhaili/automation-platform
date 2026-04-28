@@ -6,3 +6,6 @@ data/
 *.log
 .env
 .DS_Store
+.claude/
+_zipcontents/
+*.zip

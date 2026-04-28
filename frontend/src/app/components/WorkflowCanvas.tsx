@@ -1,8 +1,9 @@
 import { MousePointerClick, Zap } from 'lucide-react';
-import type { RefObject, DragEvent, MouseEvent as RMouseEvent } from 'react';
+import type { RefObject, DragEvent, MouseEvent as RMouseEvent, TouchEvent as RTouchEvent } from 'react';
 import type { WorkflowNode, Connection, ConnectingState } from '../types';
 import { NodeCard } from './NodeCard';
 import { NODE_DEFINITIONS, NODE_WIDTH, getInputPortY, getOutputPortY, CANVAS_W, CANVAS_H } from '../constants';
+import { useTheme } from '../context/ThemeContext';
 
 interface WorkflowCanvasProps {
   canvasRef: RefObject<HTMLDivElement>;
@@ -15,7 +16,10 @@ interface WorkflowCanvasProps {
   onCanvasMouseMove: (e: RMouseEvent<HTMLDivElement>) => void;
   onCanvasMouseUp: () => void;
   onCanvasClick: () => void;
+  onCanvasTouchMove?: (e: RTouchEvent<HTMLDivElement>) => void;
+  onCanvasTouchEnd?: () => void;
   onNodeMouseDown: (e: RMouseEvent<HTMLDivElement>, nodeId: string) => void;
+  onNodeTouchStart?: (e: RTouchEvent<HTMLDivElement>, nodeId: string) => void;
   onOutputPortMouseDown: (e: RMouseEvent<HTMLDivElement>, nodeId: string, port: string, fromX: number, fromY: number) => void;
   onInputPortMouseUp: (e: RMouseEvent<HTMLDivElement>, nodeId: string, port: string) => void;
   onNodeSelect: (nodeId: string) => void;
@@ -31,9 +35,16 @@ function getBezierPath(from: { x: number; y: number }, to: { x: number; y: numbe
 export function WorkflowCanvas({
   canvasRef, nodes, connections, selectedNodeId, connectingState, draggingNodeId,
   onCanvasDrop, onCanvasMouseMove, onCanvasMouseUp, onCanvasClick,
-  onNodeMouseDown, onOutputPortMouseDown, onInputPortMouseUp, onNodeSelect, onDeleteConnection,
+  onCanvasTouchMove, onCanvasTouchEnd,
+  onNodeMouseDown, onNodeTouchStart, onOutputPortMouseDown, onInputPortMouseUp, onNodeSelect, onDeleteConnection,
 }: WorkflowCanvasProps) {
   const isEmpty = nodes.length === 0;
+  const { isDark } = useTheme();
+
+  const canvasBg   = isDark ? '#181715' : '#faf9f5';
+  const dotColor   = isDark ? '#252320' : '#e6dfd8';
+  const lineColor  = isDark ? '#2e2b27' : '#d0c9be';
+  const lineHover  = isDark ? '#3b6fd4' : '#3b6fd4';
 
   const getPortPos = (nodeId: string, port: string, isOutput: boolean) => {
     const node = nodes.find(n => n.id === nodeId);
@@ -51,15 +62,17 @@ export function WorkflowCanvas({
   return (
     <div
       ref={canvasRef}
-      className="flex-1 relative overflow-auto"
+      className="flex-1 relative overflow-auto transition-colors duration-200"
       style={{
         cursor: connectingState ? 'crosshair' : 'default',
-        background: '#f8fafc',
+        background: canvasBg,
       }}
       onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }}
       onDrop={onCanvasDrop}
       onMouseMove={onCanvasMouseMove}
       onMouseUp={onCanvasMouseUp}
+      onTouchMove={onCanvasTouchMove}
+      onTouchEnd={onCanvasTouchEnd}
       onClick={onCanvasClick}
     >
       {/* Canvas inner (large scrollable area) */}
@@ -68,7 +81,7 @@ export function WorkflowCanvas({
         <div
           className="absolute inset-0 pointer-events-none"
           style={{
-            backgroundImage: 'radial-gradient(circle, #cbd5e1 1.5px, transparent 1.5px)',
+            backgroundImage: `radial-gradient(circle, ${dotColor} 1.5px, transparent 1.5px)`,
             backgroundSize: '24px 24px',
             backgroundPosition: '0 0',
           }}
@@ -83,10 +96,10 @@ export function WorkflowCanvas({
         >
           <defs>
             <marker id="arrow-normal" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto">
-              <polygon points="0 0, 7 2.5, 0 5" fill="#94a3b8" />
+              <polygon points="0 0, 7 2.5, 0 5" fill={lineColor} />
             </marker>
             <marker id="arrow-hover" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto">
-              <polygon points="0 0, 7 2.5, 0 5" fill="#6366f1" />
+              <polygon points="0 0, 7 2.5, 0 5" fill={lineHover} />
             </marker>
           </defs>
 
@@ -104,9 +117,9 @@ export function WorkflowCanvas({
                 {/* Visual line */}
                 <path
                   d={d} fill="none"
-                  stroke="#94a3b8" strokeWidth={2} strokeLinecap="round"
+                  stroke={lineColor} strokeWidth={2} strokeLinecap="round"
                   markerEnd="url(#arrow-normal)"
-                  className="group-hover:stroke-indigo-400 transition-colors duration-150"
+                  className="group-hover:stroke-[#3b6fd4] transition-colors duration-150"
                   style={{ pointerEvents: 'none' }}
                 />
               </g>
@@ -120,7 +133,7 @@ export function WorkflowCanvas({
                 { x: connectingState.fromX, y: connectingState.fromY },
                 { x: connectingState.mouseX, y: connectingState.mouseY },
               )}
-              fill="none" stroke="#6366f1" strokeWidth={2}
+              fill="none" stroke="#3b6fd4" strokeWidth={2}
               strokeDasharray="7 4" strokeLinecap="round"
               style={{ pointerEvents: 'none' }}
             />
@@ -136,6 +149,7 @@ export function WorkflowCanvas({
             isDragging={node.id === draggingNodeId}
             isConnecting={!!connectingState && connectingState.fromNodeId !== node.id}
             onMouseDown={e => onNodeMouseDown(e, node.id)}
+            onTouchStart={onNodeTouchStart ? (e => onNodeTouchStart(e, node.id)) : undefined}
             onOutputPortMouseDown={onOutputPortMouseDown}
             onInputPortMouseUp={onInputPortMouseUp}
             onClick={() => onNodeSelect(node.id)}
@@ -145,46 +159,81 @@ export function WorkflowCanvas({
         {/* Empty state */}
         {isEmpty && (
           <div
-            className="pointer-events-none flex flex-col items-center justify-center gap-4"
+            className="pointer-events-none flex flex-col items-center justify-center"
             style={{
               position: 'absolute', left: 0, top: 0,
-              width: '100vw', height: 'calc(100vh - 14rem)',
-              minWidth: 400,
+              width: '100vw', height: 'calc(100vh - 10rem)',
+              minWidth: 300,
             }}
           >
-            <div className="flex flex-col items-center gap-4 opacity-70">
-              <div className="w-16 h-16 rounded-2xl bg-white border-2 border-dashed border-slate-300 flex items-center justify-center shadow-sm">
-                <MousePointerClick className="w-7 h-7 text-slate-400" />
+            <div className="flex flex-col items-center gap-5 max-w-sm mx-auto px-6">
+              {/* Central icon */}
+              <div className="relative">
+                <div className="w-20 h-20 rounded-3xl bg-[#efe9de] dark:bg-[#252320] border-2 border-dashed border-[#c8bfb2] dark:border-white/[0.1] flex items-center justify-center">
+                  <MousePointerClick className="w-9 h-9 text-[#c8bfb2] dark:text-[#6c6a64]" />
+                </div>
+                {/* Decorative mini-nodes */}
+                <div className="absolute -top-3 -right-3 w-8 h-8 rounded-xl bg-[#eef3fd] border border-[#3b6fd430] flex items-center justify-center">
+                  <Zap className="w-3.5 h-3.5 text-[#3b6fd4]" />
+                </div>
+                <div className="absolute -bottom-2 -left-3 w-7 h-7 rounded-xl bg-[#ecfdf5] border border-[#5db87230] flex items-center justify-center">
+                  <span style={{ fontSize: 10 }} className="text-[#5db872] font-bold">→</span>
+                </div>
               </div>
+
+              {/* Headline */}
               <div className="text-center">
-                <p style={{ fontSize: 15 }} className="font-semibold text-slate-600 mb-1">Start Building</p>
-                <p style={{ fontSize: 12 }} className="text-slate-400 max-w-[240px] leading-relaxed">
-                  Drag nodes from the left sidebar onto this canvas to create your workflow
+                <p
+                  style={{ fontSize: 18, fontFamily: "'Cormorant Garamond', serif", letterSpacing: '-0.02em', fontWeight: 400 }}
+                  className="text-[#3d3d3a] dark:text-[#a09d96] mb-2"
+                >
+                  Start building your workflow
+                </p>
+                <p style={{ fontSize: 12, fontFamily: 'Inter, sans-serif' }} className="text-[#a09d96] dark:text-[#6c6a64] leading-relaxed hidden md:block">
+                  Drag nodes from the <strong className="text-[#6c6a64] dark:text-[#8e8b82]">left sidebar</strong> onto this canvas, then connect them to create automations
+                </p>
+                <p style={{ fontSize: 12, fontFamily: 'Inter, sans-serif' }} className="text-[#a09d96] dark:text-[#6c6a64] leading-relaxed md:hidden">
+                  Tap <strong className="text-[#6c6a64] dark:text-[#8e8b82]">Nodes</strong> below to add nodes to your workflow
                 </p>
               </div>
-              {/* Category hints */}
-              <div className="flex flex-wrap gap-1.5 justify-center max-w-xs">
+
+              {/* Category chips */}
+              <div className="flex flex-wrap gap-1.5 justify-center">
                 {[
-                  { label: 'Control', color: '#f97316', bg: '#fff7ed', border: '#f9731630' },
-                  { label: 'Data', color: '#0ea5e9', bg: '#f0f9ff', border: '#0ea5e930' },
-                  { label: 'Text', color: '#10b981', bg: '#ecfdf5', border: '#10b98130' },
-                  { label: 'Integration', color: '#3b82f6', bg: '#eff6ff', border: '#3b82f630' },
-                  { label: 'Output', color: '#6366f1', bg: '#eef2ff', border: '#6366f130' },
+                  { label: 'Trigger',     color: '#3b6fd4', bg: '#eef3fd',  border: '#3b6fd430' },
+                  { label: 'Control',     color: '#e8a55a', bg: '#fdf5e6',  border: '#e8a55a30' },
+                  { label: 'Data',        color: '#5db8a6', bg: '#edf8f6',  border: '#5db8a630' },
+                  { label: 'Output',      color: '#6366f1', bg: '#eef2ff',  border: '#6366f130' },
+                  { label: 'Text',        color: '#5db872', bg: '#ecfdf5',  border: '#5db87230' },
+                  { label: 'Integration', color: '#8e8b82', bg: '#f5f0e8',  border: '#8e8b8230' },
                 ].map(c => (
                   <span
                     key={c.label}
-                    style={{ fontSize: 10, backgroundColor: c.bg, color: c.color, borderColor: c.border }}
-                    className="px-2 py-1 rounded-full font-semibold border"
+                    style={{ fontSize: 10, backgroundColor: c.bg, color: c.color, borderColor: c.border, fontFamily: 'Inter, sans-serif' }}
+                    className="px-2.5 py-1 rounded-full font-semibold border"
                   >
                     {c.label}
                   </span>
                 ))}
               </div>
-              <div className="flex items-center gap-2 mt-1">
-                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 shadow-sm">
-                  <Zap className="w-3 h-3 text-indigo-400" />
-                  <span style={{ fontSize: 11 }} className="text-slate-500">Double-click a connection to delete it</span>
-                </div>
+
+              {/* Tips row */}
+              <div className="flex flex-col gap-1.5 w-full">
+                {[
+                  { icon: '⚡', text: 'Add a Trigger node to define when this workflow runs' },
+                  { icon: '🔗', text: 'Drag from output → input ports to connect nodes' },
+                  { icon: '✕', text: 'Double-click any connection to remove it' },
+                ].map((tip, i) => (
+                  <div
+                    key={i}
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#faf9f5] dark:bg-[#252320] border border-[#e6dfd8] dark:border-white/[0.06]"
+                  >
+                    <span className="text-sm shrink-0">{tip.icon}</span>
+                    <span style={{ fontSize: 11, fontFamily: 'Inter, sans-serif' }} className="text-[#8e8b82] dark:text-[#6c6a64]">
+                      {tip.text}
+                    </span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>

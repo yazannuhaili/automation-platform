@@ -13,6 +13,7 @@ export default defineConfig({
     proxy: {
       '/nodes': 'http://localhost:3001',
       '/workflows': 'http://localhost:3001',
+      '/ai': 'http://localhost:3001',
     },
   },
 });

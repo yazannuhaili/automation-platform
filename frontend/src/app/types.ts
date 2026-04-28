@@ -2,10 +2,12 @@ export type NodeType =
   | 'log' | 'color'
   | 'wait' | 'set-variable' | 'get-variable' | 'condition'
   | 'transform' | 'api-request' | 'math' | 'merge'
-  | 'debug' | 'alert';
+  | 'debug' | 'alert' | 'trigger';
 
 export type ExecutionStatus = 'idle' | 'pending' | 'running' | 'success' | 'error';
 export type LogLevel = 'info' | 'success' | 'error' | 'warning' | 'system';
+export type TriggerType = 'manual' | 'scheduled' | 'webhook' | 'event';
+export type WorkflowStatus = 'draft' | 'active' | 'paused';
 
 export interface NodePosition {
   x: number;
@@ -47,6 +49,13 @@ export interface NodeConfig {
   // Alert / Notification
   message?: string;
   alertType?: 'info' | 'success' | 'warning' | 'error';
+  // Trigger node
+  triggerType?: TriggerType;
+  scheduleInterval?: number;
+  scheduleUnit?: 'minutes' | 'hours' | 'days';
+  webhookPath?: string;
+  eventName?: string;
+  payload?: string;
 }
 
 export interface WorkflowNode {
@@ -79,6 +88,8 @@ export interface SavedWorkflow {
   name: string;
   nodes: WorkflowNode[];
   connections: Connection[];
+  triggerType?: TriggerType;
+  workflowStatus?: WorkflowStatus;
   createdAt: string;
   updatedAt: string;
 }

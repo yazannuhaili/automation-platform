@@ -2,14 +2,11 @@ services:
   - type: web
     name: automation-platform
     runtime: node
+    plan: free
     buildCommand: npm run build && npm ci --prefix backend
     startCommand: npm start
     envVars:
       - key: NODE_ENV
         value: production
-      - key: DATA_DIR
-        value: /data
-    disk:
-      name: data
-      mountPath: /data
-      sizeGB: 1
+      - key: GROQ_API_KEY
+        sync: false   # set this manually in the Render dashboard (secret)

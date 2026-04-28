@@ -24,6 +24,28 @@ export interface RunResult {
   nodeResults: Record<string, NodeExecutionResult>;
 }
 
+// ─── AI assistant types ──────────────────────────────────────────────────────
+
+export type ChatMode = 'chat' | 'build' | 'edit' | 'debug' | 'trigger';
+
+export interface TriggerSpec {
+  type: 'manual' | 'schedule' | 'webhook' | 'event' | 'form' | 'database' | 'file-upload';
+  config?: Record<string, string>;
+}
+
+export interface AssistantResponse {
+  mode: ChatMode;
+  reply: string;
+  workflow?: { nodes: WorkflowNode[]; connections: Connection[] } | null;
+  trigger?: TriggerSpec | null;
+  suggestions?: string[];
+}
+
+export interface AssistantContext {
+  workflow?: { nodes: WorkflowNode[]; connections: Connection[] };
+  workflowName?: string;
+}
+
 // ─── HTTP helpers ─────────────────────────────────────────────────────────────
 
 async function req<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -60,6 +82,10 @@ export const api = {
   // Execution
   runWorkflow: (id: string): Promise<RunResult> =>
     req(`/workflows/${id}/run`, { method: 'POST' }),
+
+  // AI assistant
+  chat: (message: string, context: AssistantContext = {}): Promise<AssistantResponse> =>
+    req('/ai/chat', { method: 'POST', body: JSON.stringify({ message, context }) }),
 };
 
 // ─── Convert BackendWorkflow → SavedWorkflow (UI model) ───────────────────────
